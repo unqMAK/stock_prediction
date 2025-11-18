@@ -1,0 +1,57 @@
+from flask import Flask, render_template, request, jsonify
+import yfinance as yf
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+
+app = Flask(__name__)
+
+def fetch_stock_data(symbol, start_date):
+    stock_data = yf.download(symbol, start=start_date, progress=False)
+    return stock_data
+
+def preprocess_data(stock_data):
+    stock_data['Price_Up'] = np.where(stock_data['Close'].shift(-1) > stock_data['Close'], 1, 0)
+    stock_data.dropna(inplace=True)
+    X = stock_data[['Open', 'High', 'Low', 'Close', 'Volume']]
+    y = stock_data['Price_Up']
+    return X, y
+
+def train_model(X, y):
+    model = LogisticRegression()
+    model.fit(X, y)
+    return model
+
+def predict_future_price(model, last_data_point):
+    predictions = []
+    for i in range(3, 6):
+        prediction = model.predict(last_data_point)
+        predictions.append(prediction[0])
+        last_data_point = np.roll(last_data_point, -1)
+        last_data_point[-1][-1] = prediction[0]
+    return predictions
+
+@app.route('/')
+def index():
+    return render_template('pp.html')
+
+@app.route('/predict', methods=['POST'])
+def predict():
+    symbol = request.form['symbol']
+    start_date = request.form['start_date']
+    
+    stock_data = fetch_stock_data(symbol, start_date)
+    X, y = preprocess_data(stock_data)
+    model = train_model(X, y)
+
+    last_data_point = X[-1:].values.reshape(1, -1)
+    predictions = predict_future_price(model, last_data_point)
+
+    # Convert predictions to a list of integers
+    predictions = [int(pred) for pred in predictions]
+
+    # jsonify the predictions
+    return jsonify({'predictions': predictions})
+
+if __name__ == '__main__':
+    app.run(debug=True)

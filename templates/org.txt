@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Prediction</title>
+</head>
+<body>
+    <form id="stockForm">
+        <label for="symbol">Enter stock symbol:</label>
+        <input type="text" id="symbol" name="symbol" required>
+        <label for="start_date">Enter start date (YYYY-MM-DD):</label>
+        <input type="date" id="start_date" name="start_date" required>
+        <button type="submit">Predict</button>
+    </form>
+    <div id="prediction"></div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        $(document).ready(function(){
+            $('#stockForm').submit(function(e){
+                e.preventDefault();
+                $.ajax({
+                    type: 'POST',
+                    url: '/predict',
+                    data: $('#stockForm').serialize(),
+                    success: function(response){
+                        $('#prediction').html('');
+                        response.predictions.forEach(function(prediction, index){
+                            $('#prediction').append('<p>Day ' + (index + 1) + ': ' + (prediction === 1 ? 'Up' : 'Down') + '</p>');
+                        });
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

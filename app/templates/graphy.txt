@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- Home Button -->
+    <a id="home-btn" href="../index.html">Home</a>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Prediction</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f5f5f5;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            max-width: 600px;
+            margin: 20px auto;
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+        }
+        input[type="text"],
+        input[type="date"],
+        button {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        button {
+            background-color: #ff0000;
+            color: #fff;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+        button:hover {
+            background-color: #27eb00;
+        }
+        #prediction {
+            margin-top: 20px;
+        }
+        #prediction p {
+            margin: 5px 0;
+        }
+        #home-btn {
+            display: block;
+            width: 100%;
+            padding: 20px;
+            margin-bottom: 20px;
+            background-color: #000000;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            text-align: center;
+            text-decoration: none;
+            font-size: 30px;
+        }
+        #home-btn:hover {
+            background-color: #0056b3;
+        }
+        #stockGraph {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Stock Prediction</h1>
+        <form id="stockForm">
+            <label for="symbol">Enter stock symbol:</label>
+            <input type="text" id="symbol" name="symbol" required>
+            <label for="start_date">Enter start date (YYYY-MM-DD):</label>
+            <input type="date" id="start_date" name="start_date" required>
+            <button type="submit">Predict</button>
+        </form>
+        <div id="prediction"></div>
+    </div>
+
+    <!-- Real-time Stock Data and Graph Section -->
+    <div class="container">
+        <h2>Real-time Stock Data and Graph</h2>
+        <div id="stockGraph"></div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+    $(document).ready(function(){
+        $('#stockForm').submit(function(e){
+            e.preventDefault();
+            $.ajax({
+                type: 'POST',
+                url: '/predict',
+                data: $('#stockForm').serialize(),
+                success: function(response){
+                    // Clear previous predictions and stock graph
+                    $('#prediction').html('');
+                    $('#stockGraph').html('');
+
+                    // Display predictions
+                    response.predictions.forEach(function(prediction, index){
+                        $('#prediction').append('<p>Day ' + (index + 2) + ': ' + (prediction === 1 ? 'Up' : 'Down') + '</p>');
+                    });
+
+                    // Display stock graph using Plotly.js
+                    var stock_data = response.stock_data;
+
+                    // Get the last 50 days of data
+                    var last_50_days = Object.entries(stock_data).slice(-50);
+                    var filtered_stock_data = Object.fromEntries(last_50_days);
+
+                    var trace = {
+                        x: Object.keys(filtered_stock_data),
+                        close: Object.values(filtered_stock_data).map(obj => obj.Close),
+                        high: Object.values(filtered_stock_data).map(obj => obj.High),
+                        low: Object.values(filtered_stock_data).map(obj => obj.Low),
+                        open: Object.values(filtered_stock_data).map(obj => obj.Open),
+                        type: 'candlestick',
+                        name: $('#symbol').val() + ' Stock',
+                        showlegend: false
+                    };
+
+                    var data = [trace];
+
+                    var layout = {
+                        title: 'Stock Data',
+                        xaxis: {
+                            title: 'Day',
+                            type: 'category',
+                            tickvals: Object.keys(filtered_stock_data),
+                            ticktext: Object.keys(filtered_stock_data).map((date, index) => 'Day ' + (index + 1)),
+                            rangeslider: {
+                                visible: false
+                            }
+                        },
+                        yaxis: {
+                            title: 'Price (Currency)',
+                            tickprefix: '$'
+                        }
+                    };
+
+                    Plotly.newPlot('stockGraph', data, layout);
+                },
+                error: function(xhr, status, error) {
+                    console.log("Error:", error);
+                }
+            });
+        });
+
+        // Home Button Functionality
+        $('#home-btn').click(function(e) {
+            e.preventDefault();
+            // Redirect to home page or perform any other action
+        });
+    });
+    </script>
+</body>
+</html>
